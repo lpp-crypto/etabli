@@ -167,4 +167,8 @@ def main_cli():
             start_waybar_daemon(conf, args.waybar_output)
 
 
+if __name__ == "__main__":
+    main_cli()
+
+
 
