@@ -48,7 +48,7 @@ def choose_workspace(conf, eta, prompt):
 
 def switch_workspace(conf, eta):
     try:
-        lev, index = choose_workspace(conf, eta, "Go to workspace: ")
+        lev, index = choose_workspace(conf, eta, "Go to workspace ")
     except:
         lev, index = (False, False)
         raise Exception("Not doing anything")
@@ -56,7 +56,7 @@ def switch_workspace(conf, eta):
 
 
 def switch_workspace_with_window(conf, eta):
-    lev, index = choose_workspace(conf, eta, "Send and go to workspace: ")
+    lev, index = choose_workspace(conf, eta, "Send and go to workspace ")
     eta.send_window_to(lev, index)
     
 
@@ -74,7 +74,7 @@ def rename(conf, eta):
         for shortcut in conf["prepare"]
     ]
     query = dmenu_get(conf["dmenu"],
-                      "New name: ",
+                      "New name ",
                       candidates,
                       preset=conf.format_workspace_name(current_level, "")
                       )
