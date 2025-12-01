@@ -1,14 +1,22 @@
 #!/usr/bin/env python
 
-import argparse
 from etabli import *
+import argparse
 
 
+# global variables that will hold the class instances corresponding to
+# the daemons:
+PREPARE_DAEMON = None
+WAYBAR_DAEMON = None
 
-# !SECTION! Launching programs
+
+# !SECTION! The "Prepare" Daemon
+
+# !SUBSECTION! Launching programs
+
 
 def give_time():
-    sleep(0.1)
+    sleep(0.2)
 
     
 def exec_cmd(command):
@@ -50,9 +58,7 @@ class Launcher:
 
 
     
-# !SECTION! The daemon handling the prepare functionality 
-
-PREP = None
+# !SUBSECTION! The daemon itself
 
 class PrepareDaemon:
     def __init__(self, config):
@@ -79,13 +85,60 @@ class PrepareDaemon:
     
 
 
-def launch(wm, e):
-    global PREP
-    PREP.start()
+def wrapped_daemon_start(wm, e):
+    global PREPARE_DAEMON
+    PREPARE_DAEMON.start()
 
 
-            
+def start_prepare_daemon(conf):
+    global PREPARE_DAEMON
+    PREPARE_DAEMON = PrepareDaemon(conf)
+    WM.on(Event.WORKSPACE_FOCUS, wrapped_daemon_start)
+    WM.on(Event.WORKSPACE_RENAME, wrapped_daemon_start)
+    WM.main()
+
+
+
+# !SECTION! Waybar daemon
+
+
+class WaybarDaemon:
+    def __init__(self, config, output):
+        self.config = config
+        self.output = output
+        self.eta = Etabli(self.config, output)
+
+
+    def __str__(self):
+        self.eta.set_state()
+        output = '"text" : "{}", "percentage": 0.0, "class" : "custom-etabli"'.format(
+            self.eta.pango_formatted(),
+        )
+        return '{' + output + '}'
+    
+
+def wrapped_waybar_printing(WM, e):
+    """This function's only purpose is to have the correct interface
+    for it to to be called when an event is triggered.
+
+    """
+    print(WAYBAR_DAEMON, flush=True)
+
+
+def start_waybar_daemon(conf, output):
+    global WAYBAR_DAEMON
+    WAYBAR_DAEMON = WaybarDaemon(conf, output)
+    # re-printing is triggered by a change of workspace, and a change of workspace name.
+    WM.on(Event.WORKSPACE_FOCUS,  wrapped_waybar_printing)
+    WM.on(Event.WORKSPACE_RENAME, wrapped_waybar_printing)
+    # we print a first version of the current Etabli to get going
+    print(WAYBAR_DAEMON, flush=True)
+    WM.main()
+
+
+
 # !SECTION! Main function
+
 
 def main_cli():
     parser = argparse.ArgumentParser()
@@ -94,21 +147,24 @@ def main_cli():
                         type=str,
                         default=default_config_path,
                         help="Path to the configuration file")
+    parser.add_argument("-wo", "--waybar_output",
+                        type=str,
+                        help="Starts the waybar daemon, and specifies the name of the output on which waybar is to be displayed")
+    parser.add_argument("-p", "--prepare",
+                        action="store_true",
+                        help="Starts the prepare daemon.")
     parser.add_argument("-a", "--all",
                         action="store_true",
-                        help="Lists all the potential preparations")
+                        help="Lists all the potential preparations, then does nothing")
     args = parser.parse_args()
     conf = EtabliHandler(args.config)
     if args.all:
         print_potential_preparations(conf)
     else:
-        if "prepare" in conf:
-            global PREP
-            PREP = PrepareDaemon(conf)
-            WM.on(Event.WORKSPACE_FOCUS, launch)
-            WM.on(Event.WORKSPACE_RENAME, launch)
-            WM.main()
-        else:
-            print("not doing anything: no prepare configuration in the configuration file")
+        if args.prepare and ("prepare" in conf):
+            start_prepare_daemon(conf)
+        if args.waybar_output:
+            start_waybar_daemon(conf, args.waybar_output)
 
-        
+
+

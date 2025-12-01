@@ -6,8 +6,7 @@ description = "Tools to organize and interact with workspaces in SWAY/i3"
 
 [project.scripts]
 etabli_board   = "etabli.scripts.board:main_cli"
-etabli_waybar  = "etabli.scripts.waybar:main_cli"
-etabli_prepare = "etabli.scripts.prepare:main_cli"
+etabli_daemons = "etabli.scripts.daemons:main_cli"
 etabli_dmenu = "etabli.scripts.dmenu:main_cli"
 etabli = "etabli.scripts.etabli:main_cli"
 
