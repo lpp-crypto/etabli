@@ -97,7 +97,7 @@ class Level:
         # opening delimiter
         result = " " + theme["sbl"]["open"][self.visibility]
         # level name
-        result += theme["lvl"][self.visibility].format(self.name)
+        result += theme["lvl"][self.visibility].format(self.name + ".")
         # workspaces names
         for index in sorted(self.spaces.keys(), key=str.casefold):
             result += " " + self.spaces[index].pango_formatted(theme)
@@ -431,7 +431,12 @@ class Etabli:
         display the state of the Etabli.
 
         """
-        result = ""
+        if self.on_current_output:
+            style = FOCUSED_LEVEL
+        else:
+            style = NOT_VISIBLE_OTHER_OUTPUT
+        result  = self.config["theme"]["lvl"][style].format("η")
+        result += self.config["theme"]["sbl"]["close"][style]
         for lev in sorted(self.levels.keys(), key=str.casefold):
             result += self.levels[lev].pango_formatted(self.config["theme"])
         result += self.board.pango_formatted(

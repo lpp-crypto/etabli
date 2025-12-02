@@ -85,7 +85,7 @@ def print_etabli_theme(c):
 
 def print_waybar_key_value(c, key, value):
     result  = "<span color='{}'>{}</span>".format(c["ontop"], c["open"])
-    result += "<span color='{}'>{}</span>".format(c["ontop"], key)
+    result += "<span color='{}'>{}</span> ".format(c["ontop"], key)
     result += "<span color='{}'>{}</span>".format(c["active"], value)
     result += "<span color='{}'>{}</span>".format(c["ontop"], c["close"])
     print("\"" + result + "\"")
