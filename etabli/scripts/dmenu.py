@@ -4,6 +4,8 @@ import subprocess
 import argparse
 from etabli import *
 
+prepare_description = "<b>Prepare</b>"
+
 
 # !SECTION! Functions using dmenu 
 
@@ -32,9 +34,11 @@ def choose_workspace(conf, eta, prompt):
     candidates =  eta.list_workspaces()
     candidates.append(conf["hrule"])
     candidates += [
-        "Prepare {}".format(conf.format_workspace_name(
-            current_level,
-            shortcut
+        "{} {}".format(
+            prepare_description,
+            conf.format_workspace_name(
+                current_level,
+                shortcut
         ))
         for shortcut in conf["prepare"]
     ]
@@ -67,9 +71,11 @@ def rename(conf, eta):
     candidates =  eta.list_workspaces()
     candidates.append(conf["hrule"])
     candidates += [
-        "Prepare {}".format(conf.format_workspace_name(
-            current_level,
-            shortcut
+        "{} {}".format(
+            prepare_description,
+            conf.format_workspace_name(
+                current_level,
+                shortcut
         ))
         for shortcut in conf["prepare"]
     ]

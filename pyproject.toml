@@ -2,7 +2,7 @@
 name = "etabli"
 version = "1.0"
 description = "Tools to organize and interact with workspaces in SWAY/i3"
-
+dependencies = [ "i3ipc", "toml" ]
 
 [project.scripts]
 etabli_board   = "etabli.scripts.board:main_cli"
