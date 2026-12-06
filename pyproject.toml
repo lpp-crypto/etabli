@@ -1,19 +1,16 @@
 [project]
 name = "etabli"
-version = "1.0"
+version = "2.0"
 description = "Tools to organize and interact with workspaces in SWAY/i3"
 dependencies = [ "i3ipc", "toml" ]
 
 [project.scripts]
-etabli_board   = "etabli.scripts.board:main_cli"
-etabli_daemons = "etabli.scripts.daemons:main_cli"
-etabli_dmenu = "etabli.scripts.dmenu:main_cli"
-etabli_theme_generator = "etabli.scripts.theme:main_cli"
-etabli = "etabli.scripts.etabli:main_cli"
+etabli_daemon = "etabli.scripts.etabli:main_cli"
+etabli_waybar = "etabli.scripts.etabli_waybar:main_cli"
 
 [build-system]
 requires = ["setuptools"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
-packages = ["etabli", "etabli.scripts"]
+packages = ["etabli"]
