@@ -12,12 +12,7 @@ from .config import *
 class Renderer:
     def __init__(self, config: Configuration):
         self.conf = config
-        self.shortening_rules = []
-        for r in self.conf["variable_shortening_rules"]:
-            self.shortening_rules.append(
-                lambda x : re.sub(r[0], r[1], x)
-            )
-
+        self.shortening_rules = self.conf["variable_shortening_rules"]
         
     
     # !SUBSECTION! For Rofi
@@ -135,8 +130,7 @@ class Renderer:
         
 
     def shorten_variable(self, value: str):
+        result = value
         for r in self.shortening_rules:
-            result = r(value)
-            if result != value:
-                return result
-        return value
+            result = re.sub(r[0], r[1], result)
+        return result

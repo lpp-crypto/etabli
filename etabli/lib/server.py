@@ -37,10 +37,10 @@ class EtabliServer:
     # !SUBSECTION! Initialization/dispatch
     # !-------------------
     
-    def __init__(self, socket_path : str, config_path : str):
+    def __init__(self, socket_path : str, config_path : str, log_file : str):
         setup_logging("etabli", 
                   level=7,
-                  log_file="~/.etabliv2.log")
+                  log_file=log_file)
         self.logger = logging.getLogger(__name__)
         self.socket_path = socket_path
         self.wm = Connection()
@@ -124,7 +124,7 @@ class EtabliServer:
     # !SUBSECTION! server boilerplate
     # !----------------------
     
-    def cleanup(*_):
+    def cleanup(self, *_):
         if os.path.exists(self.socket_path):
             os.remove(self.socket_path)
         sys.exit(0)

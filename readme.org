@@ -1,89 +1,246 @@
 #+TITLE: ETABLI: name-based workspace management for SWAY
-#+Time-stamp: <2025-10-11 12:29:24>
+#+Time-stamp: <2026-12-06 15:30:00>
 
 
 
 * Initial Disclaimer
-This project is taking shape: I use as my daily driver on two different computers without any problems. Let's say it is in the beta phase.
+Version 2 is a complete rewrite around a client/server structure. I use it as my daily driver, but it is still young: expect some rough edges, and please report them.
 
 * What is Etabli?
 ** Overview
-**Etabli** is a toolset to simplify, naming, grouping, and navigating through workspaces in [[https://swaywm.org/][sway]] (it should work fine with [[https://i3wm.org/][i3]] as well).
+*Etabli* is a toolset to simplify naming, grouping, and navigating through workspaces in [[https://swaywm.org/][sway]] (it should work fine with [[https://i3wm.org/][i3]] as well).
 
-The core idea is to give a function to workspace, and to group these workspaces into "levels" that, themselves, correspond to different tasks/projects, etc. You can see it as each level being a large virtual workspace that spans multiple real workspaces. To help with this, a [[https://github.com/Alexays/Waybar][waybar]] plugin is also provided.
+The core idea is to assign a purpose to each workspace, and to group these workspaces into "levels" that, themselves, correspond to different tasks, projects, etc. You can see each level as a large virtual workspace that spans several real workspaces: one for your browser, one for some terminals, etc. A workspace belongs to a level through its name, which has the form =level/workspace=: for example, =etabli/firefox= is the =firefox= workspace of the =etabli= level. 
 
-Let's see what it means in practice. In the screencap below, look at the top left, on the waybar. The levels are "1" and "etabli". Then, level "1" contains 3 workspaces ("comms", "firefox", and "steam"), and "etabli" contains another 3.  The idea here is that "1" corresponds essentially to personal stuff (it is the default name), while "etabli" contains the workspaces I use to work on it.
+Let's look at a concrete example. In the screencap below, look at the top left, on the status bar (here,  =waybar=). The levels are "1" and "etabli". Level "1" contains 3 workspaces ("comms", "firefox", and "steam"), and "etabli" contains another 3. Here, "1" corresponds essentially to personal stuff, while "etabli" contains the workspaces I use to work on this project.
 
 #+CAPTION: What it can look like
 [[./figures/example.png]]
 
-Based on my sway configuration, I can do the following. By hitting =mod-o= or =mod-u=, I can cycle through the workspaces within a given level; and by hitting =mod-1= or =mod-2= I can cycle through the levels. Hitting =mod-p= creates a new workspace within a level. Doing any of these operations while holding shift will do the same, except that the focused windows will come along. For example, =mod-Shift-p= will create a new workspace containing the current window.
+With the sway configuration given below, I can cycle through the workspaces of the current level (=mod+o= / =mod+u=), cycle through the levels (=mod+1= / =mod+2=), and create a new workspace in the current level (=mod+p=). Doing any of these while holding shift does the same, except that the focused window comes along: =mod+Shift+p= creates a new workspace containing the current window.
 
-Additional functionalities are provided using basic [[https://github.com/davatorium/rofi][rofi]] scripts, such as an easy renaming of a workspace, or a way to jump to another workspace (see below).
+A small [[https://github.com/davatorium/rofi][rofi]] script provides additional features: jumping to any workspace, moving the focused window to any workspace, and renaming a workspace or a whole level.
 
 #+CAPTION: Switching workspace.
 [[./figures/workspace-switcher.png]]
 
-The "prepare" utility allows the creation of a new workspace within a level for which the creation will call some programs. For example, =prepare etabli/firefox= would create a new workspace called =firefox= and start the browser in it. This behaviour is easily configured in the =.etabli_config.toml= file that you must put in your home.
+Finally, "prepare" recipes let you create a workspace and launch some programs in it in one go. For example, preparing =firefox= from level =etabli= creates the workspace =etabli/firefox= and starts the browser in it.
 
-** CLI tools
-**Etabli** provides the following four CLI tools.
-- =etabli= :: use this one to cycle through workspaces, through levels, etc. Add calls to this one in your sway configuration (examples are given further below).
-- =etabli_waybar= :: this one provides daemon that outputs a new pango formatted string anytime a change to the workspace is made. It can thus be piped into 
-- =etabli_prepare= :: TODO
+** Architecture
+Etabli is split into a server and several thin clients.
 
+- =etabli_daemon= :: the server. It talks to sway through IPC, keeps track of the workspaces, of the levels, and of the focus history, and listens for commands on a UNIX socket (=/tmp/etabli.sock= by default).
+- clients :: anything able to write a line to that socket. Your sway key bindings (through =nc=), the provided =rofi.sh= script, and the waybar module are all clients.
+- =etabli_waybar= :: a waybar module. It listens to sway events and asks the server for a fresh rendering of the workspaces each time something changes.
+
+Because the server keeps state between commands, it can do things a stateless script cannot, such as remember the last workspace visited in each level, or jump back to the previously focused workspace.
 
 
 * Setup
 ** Dependencies
-=Etabli= needs the [[https://github.com/altdesktop/i3ipc-python][i3ipc-python]] module (=pip install i3ipc-python=), and =rofi= (though it should work with your favorite choice of =dmenu=-type interface).
+- Python 3.9 or later, with [[https://github.com/altdesktop/i3ipc-python][i3ipc]] and [[https://pypi.org/project/toml/][toml]] (both installed automatically by =pip=);
+- a version of =netcat= supporting UNIX sockets and the =-N= flag (the OpenBSD one, packaged as =netcat-openbsd= on Debian/Ubuntu), or [[http://www.dest-unreach.org/socat/][socat]];
+- [[https://github.com/davatorium/rofi][rofi]], optionally, for the switcher and renaming menus;
+- [[https://github.com/Alexays/Waybar][waybar]], optionally, for the bar module.
+
+** Installation
+Just run
+#+BEGIN_SRC sh
+pip install git+https://github.com/lpp-crypto/etabli.git
+#+END_SRC
+
+
+or, alternatively, from a clone of this repository:
+
+#+BEGIN_SRC sh
+pip install .
+#+END_SRC
+
+This installs two commands: =etabli_daemon= and =etabli_waybar=. Be mindful of python environments when starting up =sway=: you might be better off calling the scripts with their full path by hand in your =sway_config=, or installing them in a dedicated environment.
+
+** Configuration file
+The server reads =~/.etabli.toml= at startup. Three keys are required: =separator=, =variable_shortening_rules=, and =prepare=. An example file is in this directory ([[./etabli.toml][here]]). A minimal configuration looks as follows.
+
+#+BEGIN_SRC toml
+# the character between the level name and the workspace name
+separator = "/"
+
+# [regex, replacement] pairs used to shorten level variables in the
+# waybar module (see "Level variables" below); can be empty
+variable_shortening_rules = [
+    ["^/home/[^/]+", "~"],
+]
+
+# prepare recipes: workspace name -> list of commands to run in it.
+# Each command is a list of arguments; it is NOT run through a shell.
+[prepare]
+firefox = [["firefox"]]
+comms = [
+    ["thunderbird"],
+    ["signal-desktop"]
+]
+double_term = [["kitty"], ["kitty"]]
+#+END_SRC
+
+The appearance (colors used in waybar and rofi) is controlled by an optional =[theme]= table; see =DEFAULTS= in =etabli/lib/config.py= for the default values and the structure. Note that a =[theme]= table in your file replaces the default one as a whole, so copy the full default and modify it rather than setting only a few keys.
+
+** Running the server
+The server has to run for anything else to work. Start it from your sway configuration:
+
+#+BEGIN_SRC
+exec etabli_daemon
+#+END_SRC
+
+It accepts the following options:
+- =-c=, =--config= :: path to the configuration file (default: =~/.etabli.toml=);
+- =-s=, =--socket= :: path to the socket (default: =/tmp/etabli.sock=);
+- =-l=, =--log= :: path to the log file (default: =~/.etabli.log=).
+
+If you change the socket path, change it in your bindings and in =rofi.sh= too (=etabli_waybar= currently always uses =/tmp/etabli.sock=).
+
+You can check that it works by sending it a command by hand:
+
+#+BEGIN_SRC sh
+echo current_state | nc -U /tmp/etabli.sock -N
+#+END_SRC
+
+
+* Usage
+** Talking to the server
+Each command is a single line: a command name, possibly followed by space-separated arguments. The server answers with a single line. With =netcat=:
+
+#+BEGIN_SRC sh
+echo "switch_to_workspace etabli/firefox" | nc -U /tmp/etabli.sock -N
+#+END_SRC
+
+or, with =socat=:
+
+#+BEGIN_SRC sh
+echo "switch_to_workspace etabli/firefox" | socat - UNIX-CONNECT:/tmp/etabli.sock
+#+END_SRC
+
+Since arguments are separated by spaces and single quotes are stripped, workspace and level names cannot contain spaces.
+
+** Available commands
+*** Switching workspace
+| Command                                  | Effect                                                                     |
+|------------------------------------------+----------------------------------------------------------------------------|
+| =switch_to_workspace NAME=               | go to workspace =NAME= (created if needed)                                 |
+| =switch_to_old_workspace=                | go back to the previously focused workspace                                |
+| =switch_to_new_workspace_in_level=       | go to a new workspace in the current level, named by an increasing counter |
+| =switch_to_next_workspace_in_level=      | next workspace in the current level (alphabetical order, wraps around)     |
+| =switch_to_previous_workspace_in_level=  | previous workspace in the current level                                    |
+| =switch_to_next_workspace_in_output=     | next workspace on the current output, ignoring levels                      |
+| =switch_to_previous_workspace_in_output= | previous workspace on the current output, ignoring levels                  |
+| =switch_to_next_level_in_output=         | next level on the current output                                           |
+| =switch_to_previous_level_in_output=     | previous level on the current output                                       |
+
+When switching to another level, Etabli brings you back to the workspace you last used in that level.
+
+*** Moving the focused window
+Each =switch_to_…= command has a =bring_to_…= counterpart (=bring_to_workspace NAME=, =bring_to_old_workspace=, =bring_to_next_level_in_output=, etc.) that moves the focused container to the target workspace before switching to it.
+
+*** Renaming
+| Command                         | Effect                                                                            |
+|---------------------------------+-----------------------------------------------------------------------------------|
+| =rename_current_workspace NAME= | rename the focused workspace to =NAME= (a full =level/workspace= name)             |
+| =rename_current_level NAME=     | rename the current level, i.e. every workspace in it, keeping the workspace names |
+
+If the target name is already taken, a number is appended to it.
+
+*** Queries
+| Command                           | Answer                                                                      |
+|-----------------------------------+-----------------------------------------------------------------------------|
+| =current_level=                   | name of the focused level                                                   |
+| =current_workspace=               | full name of the focused workspace                                          |
+| =current_state=                   | a human-readable dump of all workspaces and levels (handy for debugging)    |
+| =list_windows=                    | all windows, as =workspace: (pid) title=                                    |
+| =list_workspaces_with_prepare=    | pango-formatted list of workspaces, followed by the available prepare recipes (used by rofi) |
+| =list_workspaces_without_prepare= | same, without the recipes                                                   |
+| =waybar_render OUTPUT=            | pango-formatted rendering of the workspaces of =OUTPUT= (used by =etabli_waybar=) |
+
+*** Level variables
+| Command                  | Effect                                           |
+|--------------------------+--------------------------------------------------|
+| =set_variable KEY VALUE= | attach the variable =KEY= to the current level   |
+| =get_variable KEY=       | return the value of =KEY= in the current level   |
+
+Each level can hold a few key/value pairs, which the waybar module displays next to the focused level, shortened according to =variable_shortening_rules=. You can use them as a small per-project notepad: for instance, store the directory you are working in with =set_variable dir $PWD=, and read it back from a script with =get_variable dir=. Variables live in the server's memory, so they are lost when it restarts.
 
 ** Sway configuration
-To use, simply add something like the following snippets to your =sway= configuration, where =~/etabli/etabli.py= needs to be replaced by the actual path.
-
-*** Moving within levels
-#+BEGIN_SRC
-bindsym $mod+o exec etabli --next_workspace_in_level
-bindsym $mod+u exec etabli --previous_workspace_in_level
-bindsym $mod+p exec etabli --new_workspace_in_level
-#+END_SRC
-
-With this configuration, pressing =mod+o= will move the focus to the next workspace (in alphabetic order) on the same level. It does nothing if there is a single workspace on this level. Pressing =mod+u= moves the other way. Finally, pressing =mod+p= moves the focus to a new workspace on the same level, whose name is an increasing counter.
-
-*** Moving in general
-The levels (including those with a unique workspace) are displayed in alphabetic order, not by increasing indices (on purpose). To switch workspace in the same order (as if they were, say, firefox tabs), you can also add the following.
+Here is a set of bindings matching the description at the top of this file.
 
 #+BEGIN_SRC
-bindsym $mod+Next exec etabli --next_workspace
-bindsym $mod+Prior exec etabli --prev_workspace
+set $etabli nc -U /tmp/etabli.sock -N
+
+# moving within a level
+bindsym $mod+o exec echo switch_to_next_workspace_in_level | $etabli
+bindsym $mod+u exec echo switch_to_previous_workspace_in_level | $etabli
+bindsym $mod+p exec echo switch_to_new_workspace_in_level | $etabli
+
+# same, bringing the focused window along
+bindsym $mod+Shift+o exec echo bring_to_next_workspace_in_level | $etabli
+bindsym $mod+Shift+u exec echo bring_to_previous_workspace_in_level | $etabli
+bindsym $mod+Shift+p exec echo bring_to_new_workspace_in_level | $etabli
+
+# moving between levels
+bindsym $mod+2 exec echo switch_to_next_level_in_output | $etabli
+bindsym $mod+1 exec echo switch_to_previous_level_in_output | $etabli
+bindsym $mod+Shift+2 exec echo bring_to_next_level_in_output | $etabli
+bindsym $mod+Shift+1 exec echo bring_to_previous_level_in_output | $etabli
+
+# moving through all the workspaces of the output, as displayed
+bindsym $mod+Next exec echo switch_to_next_workspace_in_output | $etabli
+bindsym $mod+Prior exec echo switch_to_previous_workspace_in_output | $etabli
+
+# back and forth
+bindsym $mod+Tab exec echo switch_to_old_workspace | $etabli
 #+END_SRC
 
-The keys =Next= and =Prior= correspond to the "page down" and "page up" keys. Pressing =mod+page down= will then shift to the next workshop in the list as it is displayed, ignoring the division into levels.
+The keys =Next= and =Prior= are "page down" and "page up". The workspaces are always ordered alphabetically, not by creation order (on purpose), so =mod+page down= moves through them as they appear in the bar, like tabs in a browser.
+
+My full =sway= configuration is available online ([[https://github.com/lpp-crypto/dotfiles/][here]]) if you want to borrow some ideas!
 
 ** Rofi
-See the =./rofi= folder and its =readme.org= file.
+The =rofi.sh= script provides four menus:
+- =rofi.sh switch= :: choose a workspace to go to; the list also contains the prepare recipes not yet used in the current level, and selecting one of them prepares that workspace;
+- =rofi.sh bring= :: choose a workspace to move the focused window to;
+- =rofi.sh rename_current_workspace= :: rename the focused workspace (the prompt is pre-filled with the level name);
+- =rofi.sh rename_current_level= :: rename the current level.
 
-** Waybar
-Adding the following to your waybar configuration will enable you to add a module to it that replaces the =sway/workspaces= one. The advantages of this replacement one is that the workspaces are shown in alphabetic order rather than in order of creation, and that the levels appear explicitely. The main downside is that clicking on a specific workspace doesn't do anything specific to that workspace. Instead, with the following configuration, a left click and a right click select the previous/next workspace, and a middle-click opens the rofi-based workspace switcher.
+For example:
 
-#+BEGIN_SRC 
-  "custom/etabli": {
-      "format": " {}",
-      "exec": "python3 $HOME/etabli/waybar_daemon.py",
-      "restart-interval": 1,
-      "return-type": "json",
-      "on-click": "python3 $HOME/etabli/etabli.py prev_workspace",
-      "on-click-right": "python3 $HOME/etabli/etabli.py next_workspace",
-      "on-click-middle": "zsh $HOME/etabli/rofi/rofi-workspace-switch",
-  },
+#+BEGIN_SRC
+bindsym $mod+space exec sh ~/etabli/rofi.sh switch
+bindsym $mod+Shift+space exec sh ~/etabli/rofi.sh bring
+bindsym $mod+r exec sh ~/etabli/rofi.sh rename_current_workspace
+bindsym $mod+Shift+r exec sh ~/etabli/rofi.sh rename_current_level
 #+END_SRC
 
-The appearance of the waybar module is configured by changing the prettifying functions at the top of the =waybar_daemon.py= script. The default setting is intended to be used with the following waybar CSS.
+The script uses the rofi theme =~/.config/rofi/dmenu.rasi=; edit it to point to yours.
+
+** Waybar
+=etabli_waybar= replaces the =sway/workspaces= module. Compared to it, workspaces are shown in alphabetical order rather than in order of creation, the levels appear explicitly, and the variables of the current level are displayed. Run one instance per output: its argument is the name of the output to display (e.g. =eDP-1=), or a part of it, or =-something= to select the first output whose name does not contain =something=. With a single output, the argument can be omitted.
+
+#+BEGIN_SRC json
+"custom/etabli": {
+    "exec": "etabli_waybar eDP-1",
+    "return-type": "json",
+    "restart-interval": 1,
+    "on-click": "echo switch_to_previous_workspace_in_output | nc -U /tmp/etabli.sock -N",
+    "on-click-right": "echo switch_to_next_workspace_in_output | nc -U /tmp/etabli.sock -N",
+    "on-click-middle": "sh $HOME/etabli/rofi.sh switch"
+},
+#+END_SRC
+
+Clicking on a specific workspace in the module doesn't select that workspace (I couldn't make this work since =waybar= does not seem to offer enough granularity; tell me if I'm wrong!). Instead, with this configuration, a left or right click selects the previous or next workspace, and a middle click opens the rofi switcher.
+
+In the module, the focused workspace, the last workspace used in each level, and the workspaces of levels visible on other outputs each have their own color, and the previously focused workspace is shown in italics. All of these colors are set in the =[theme]= table of the configuration file. They are intended to be used with something like the following waybar CSS.
 
 #+BEGIN_SRC css
 #custom-etabli {
     background-color: rgba(170, 170, 170, 0.9);
-    padding-left:2px;
-    padding-right:2px;
+    padding-left: 2px;
+    padding-right: 2px;
 }
 #+END_SRC

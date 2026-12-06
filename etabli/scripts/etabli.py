@@ -30,7 +30,7 @@ def parse_args() -> argparse.Namespace:
 
 def main_cli() -> None:
     args = parse_args()
-    e = EtabliServer(str(args.socket), str(args.config))
+    e = EtabliServer(str(args.socket), str(args.config), str(args.log))
     e.run()
 
 
