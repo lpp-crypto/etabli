@@ -148,6 +148,9 @@ class EtabliServer:
                     response = self.dispatch[header](arguments)
                 else:
                     response = "??"
+                if not isinstance(response, str):
+                    self.logger.info("response is not a string: " + str(response))
+                    response = str(response)
                 conn.sendall(response.encode("utf-8") + b"\n")
 
                 
