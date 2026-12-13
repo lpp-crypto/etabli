@@ -12,14 +12,18 @@ logger = logging.getLogger(__name__)
 
 
 class CommandRunner:
-    def __init__(self, command: list[str]):
-        if command[0] in ["sh", "zsh"]:
-            raise Exception("that doesn't look safe")
+    def __init__(self, command: list[str], eta : Etabli):
         self.command = command
+        self.eta = eta
             
     def start(self):
         try:
-            p = Popen(self.command)
+            cmd = []
+            for x in self.command:
+                if x == "<level_name>":
+                    x = self.eta.focused_level
+                cmd.append(x)
+            p = Popen(cmd)
             self.pid = p.pid
             self.success = True
         except:
@@ -45,7 +49,7 @@ class PrepareAssistant:
         self.recipes = {}
         for entry in config["prepare"]:
             self.recipes[entry] = [
-                CommandRunner(cmd) for cmd in config["prepare"][entry]
+                CommandRunner(cmd, self.eta) for cmd in config["prepare"][entry]
             ]
             logger.info("Ready to prepare: " +
                         "\n".join([str(x) for x in self.recipes[entry]]))

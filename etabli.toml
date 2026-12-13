@@ -1,0 +1,53 @@
+separator = "/"
+default_workspace_name = "0"
+variable_shortening_rules = [
+        ["/home/[^/]+", "~"],
+        [".*research",  "~rh"],
+        [".*workshop",  "~wk"],
+        [".*personnel", "~pl"],
+        [".*dotfiles",  "~."],
+        [".*inbox",  "~ix"],
+]
+
+[theme]
+hrule = "…………"
+old_highlight = "underline"
+
+[theme.workspace]
+focused           = "#d9a032"
+in_focused_level  = "#4682b4"
+level_last        = "#BBBBBB"
+visible_elsewhere = "#d9a032"
+unseen_here       = "#BBBBBB"
+unseen_anywhere   = "#BBBBBB"
+    
+[theme.level]
+focused           = "#d9a032"
+visible_elsewhere = "#4682b4"
+unseen_here       = "#707070"
+unseen_anywhere   = "#707070"
+        
+[theme.delimiter]
+open  = " ("
+close = ") "
+focused           = "#d9a032"
+visible_elsewhere = "#4682b4"
+unseen_here       = "#4682b4"
+unseen_anywhere   = "#BBBBBB"
+    
+[theme.board]
+struct  = "#BBBBBB"
+key     = "#4682b4"
+value   = "#707070"
+size    = "small"
+open    = "{"
+close   = "}"
+equal   = "="
+
+[prepare]
+emacs = [ "sh", "~/dotfiles/scripts/emacs-local.sh" ]
+firefox = [ "firefox" ]
+comms = [["thunderbird"],
+          ["signal-desktop", "--password-store=gnome-libsecret"]],
+double_term = [[ "kitty" ],
+            [ "kitty" ]]

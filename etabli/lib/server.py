@@ -39,7 +39,7 @@ class EtabliServer:
     
     def __init__(self, socket_path : str, config_path : str, log_file : str):
         setup_logging("etabli", 
-                  level=7,
+                  level=30,
                   log_file=log_file)
         self.logger = logging.getLogger(__name__)
         self.socket_path = socket_path
