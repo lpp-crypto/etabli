@@ -242,13 +242,20 @@ class Etabli:
 
         
     def get_variable(self, key):
-        output = self.levels[self.focused_level].variables[key]
-        self.logger.info("query {}[{}] (= {})".format(
-            self.focused_level,
-            key,
-            output
-        ))
-        return output
+        if key in self.levels[self.focused_level].variables:
+            output = self.levels[self.focused_level].variables[key]
+            self.logger.info("query {}[{}] (= {})".format(
+                self.focused_level,
+                key,
+                output
+            ))
+            return output
+        else:
+            self.logger.info("query {}[{}] not found".format(
+                self.focused_level,
+                key,
+            ))
+            return ""
     
 
     # !SUBSECTION! Accessing specific workspaces
